@@ -1,0 +1,257 @@
+version: '3.8'
+
+services:
+  # Databases
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: aria_root_password
+      MYSQL_DATABASE: aria_db
+      MYSQL_USER: aria_user
+      MYSQL_PASSWORD: aria_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+
+  # Backend Services
+  user-management:
+    build:
+      context: .
+      dockerfile: docker/user-management.Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/aria_db
+      - SPRING_DATASOURCE_USERNAME=aria_user
+      - SPRING_DATASOURCE_PASSWORD=aria_password
+      - SPRING_REDIS_HOST=redis
+      - SPRING_REDIS_PORT=6379
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  interview-orchestrator:
+    build:
+      context: .
+      dockerfile: docker/interview-orchestrator.Dockerfile
+    ports:
+      - "8081:8081"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/aria_db
+      - SPRING_DATASOURCE_USERNAME=aria_user
+      - SPRING_DATASOURCE_PASSWORD=aria_password
+      - SPRING_REDIS_HOST=redis
+      - SPRING_REDIS_PORT=6379
+      - USER_MANAGEMENT_URL=https://user-management:8080
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      user-management:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/api/interview/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # AI Services
+  adaptive-engine:
+    build:
+      context: ./adaptive-engine
+      dockerfile: Dockerfile
+    ports:
+      - "8001:8001"
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - MYSQL_URL=mysql://aria_user:aria_password@mysql:3306/aria_db
+    depends_on:
+      - redis
+      - mysql
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  speech-service:
+    build:
+      context: ./speech-service
+      dockerfile: Dockerfile
+    ports:
+      - "8002:8002"
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - VOSK_MODEL_PATH=/app/models/vosk/vosk-model-en-us-0.22
+    depends_on:
+      - redis
+    volumes:
+      - speech_models:/app/models
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  ai-analytics:
+    build:
+      context: ./ai-services/analytics-service
+      dockerfile: Dockerfile
+    ports:
+      - "8003:8003"
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - MYSQL_URL=mysql://aria_user:aria_password@mysql:3306/aria_db
+    depends_on:
+      - redis
+      - mysql
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8003/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  mozilla-tts:
+    build:
+      context: ./ai-services/mozilla-tts-service
+      dockerfile: Dockerfile
+    ports:
+      - "8004:8004"
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      - redis
+    volumes:
+      - tts_models:/app/models
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8004/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  job-analyzer:
+    build:
+      context: ./ai-services/job-description-analyzer
+      dockerfile: Dockerfile
+    ports:
+      - "8005:8005"
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - MYSQL_URL=mysql://aria_user:aria_password@mysql:3306/aria_db
+    depends_on:
+      - redis
+      - mysql
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8005/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  ai-avatar:
+    build:
+      context: ./ai-services/ai-avatar-service
+      dockerfile: Dockerfile
+    ports:
+      - "8006:8006"
+    environment:
+      - REDIS_URL=redis://redis:6379/2
+      - INTERVIEW_ORCHESTRATOR_URL=https://interview-orchestrator:8081
+      - SPEECH_SERVICE_URL=https://speech-service:8002
+      - ANALYTICS_SERVICE_URL=https://ai-analytics:8003
+      - ADAPTIVE_ENGINE_URL=https://adaptive-engine:8001
+    depends_on:
+      - redis
+      - interview-orchestrator
+      - speech-service
+      - ai-analytics
+      - adaptive-engine
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8006/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  voice-synthesis:
+    build:
+      context: ./ai-services/voice-synthesis-service
+      dockerfile: Dockerfile
+    ports:
+      - "8007:8007"
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      - redis
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8007/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  voice-isolation:
+    build:
+      context: ./ai-services/voice-isolation-service
+      dockerfile: Dockerfile
+    ports:
+      - "8008:8008"
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      - redis
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8008/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "4200:80"
+    depends_on:
+      - user-management
+      - interview-orchestrator
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:80/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  mysql_data:
+  redis_data:
+  speech_models:
+  tts_models:
+
+networks:
+  default:
+    name: aria-network

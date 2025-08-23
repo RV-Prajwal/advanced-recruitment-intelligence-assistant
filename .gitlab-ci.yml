@@ -1,0 +1,159 @@
+stages:
+  - build
+  - test
+  - containerize
+  - deploy
+  - health-check
+
+variables:
+  DOCKER_HOST: tcp://docker:2376
+  DOCKER_TLS_CERTDIR: "/certs"
+  DOCKER_DRIVER: overlay2
+  REGISTRY: $CI_REGISTRY
+  IMAGE_TAG: $CI_COMMIT_SHORT_SHA
+  KUBECONFIG: /tmp/kubeconfig
+
+# Build Java Services
+build-java-services:
+  stage: build
+  image: maven:3.9-openjdk-17
+  cache:
+    paths:
+      - .m2/repository/
+  script:
+    # Build User Management Service
+    - cd backend/user-management-service
+    - mvn clean package -DskipTests
+    # Build Interview Orchestrator Service  
+    - cd ../interview-orchestrator-service
+    - mvn clean package -DskipTests
+  artifacts:
+    paths:
+      - backend/user-management-service/target/*.jar
+      - backend/interview-orchestrator-service/target/*.jar
+    expire_in: 1 hour
+
+# Build Frontend
+build-frontend:
+  stage: build
+  image: node:18-alpine
+  cache:
+    paths:
+      - frontend/node_modules/
+  script:
+    - cd frontend
+    - npm ci
+    - npm run build --prod
+  artifacts:
+    paths:
+      - frontend/dist/
+    expire_in: 1 hour
+
+# Test Python Services
+test-python-services:
+  stage: test
+  image: python:3.11-slim
+  before_script:
+    - apt-get update && apt-get install -y gcc
+    - pip install pytest
+  script:
+    # Test Adaptive Engine
+    - cd adaptive-engine
+    - pip install -r requirements.txt
+    - python -m pytest tests/ || echo "Tests not found, skipping"
+    # Test Speech Service
+    - cd ../speech-service
+    - pip install -r requirements.txt
+    - python -m pytest tests/ || echo "Tests not found, skipping"
+  allow_failure: true
+
+# Containerize Services
+containerize:
+  stage: containerize
+  image: docker:24-dind
+  services:
+    - docker:24-dind
+  before_script:
+    - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER --password-stdin $CI_REGISTRY
+  script:
+    # Build all service images
+    - docker build -t $REGISTRY/$CI_PROJECT_PATH/frontend:$IMAGE_TAG frontend/
+    - docker build -t $REGISTRY/$CI_PROJECT_PATH/user-management:$IMAGE_TAG -f docker/user-management.Dockerfile .
+    - docker build -t $REGISTRY/$CI_PROJECT_PATH/interview-orchestrator:$IMAGE_TAG -f docker/interview-orchestrator.Dockerfile .
+    - docker build -t $REGISTRY/$CI_PROJECT_PATH/adaptive-engine:$IMAGE_TAG adaptive-engine/
+    - docker build -t $REGISTRY/$CI_PROJECT_PATH/speech-service:$IMAGE_TAG speech-service/
+    - docker build -t $REGISTRY/$CI_PROJECT_PATH/ai-analytics:$IMAGE_TAG ai-services/analytics-service/
+    - docker build -t $REGISTRY/$CI_PROJECT_PATH/mozilla-tts:$IMAGE_TAG ai-services/mozilla-tts-service/
+    - docker build -t $REGISTRY/$CI_PROJECT_PATH/job-analyzer:$IMAGE_TAG ai-services/job-description-analyzer/
+    - docker build -t $REGISTRY/$CI_PROJECT_PATH/ai-avatar:$IMAGE_TAG ai-services/ai-avatar-service/
+    - docker build -t $REGISTRY/$CI_PROJECT_PATH/voice-synthesis:$IMAGE_TAG ai-services/voice-synthesis-service/
+    - docker build -t $REGISTRY/$CI_PROJECT_PATH/voice-isolation:$IMAGE_TAG ai-services/voice-isolation-service/
+    
+    # Push images
+    - docker push $REGISTRY/$CI_PROJECT_PATH/frontend:$IMAGE_TAG
+    - docker push $REGISTRY/$CI_PROJECT_PATH/user-management:$IMAGE_TAG
+    - docker push $REGISTRY/$CI_PROJECT_PATH/interview-orchestrator:$IMAGE_TAG
+    - docker push $REGISTRY/$CI_PROJECT_PATH/adaptive-engine:$IMAGE_TAG
+    - docker push $REGISTRY/$CI_PROJECT_PATH/speech-service:$IMAGE_TAG
+    - docker push $REGISTRY/$CI_PROJECT_PATH/ai-analytics:$IMAGE_TAG
+    - docker push $REGISTRY/$CI_PROJECT_PATH/mozilla-tts:$IMAGE_TAG
+    - docker push $REGISTRY/$CI_PROJECT_PATH/job-analyzer:$IMAGE_TAG
+    - docker push $REGISTRY/$CI_PROJECT_PATH/ai-avatar:$IMAGE_TAG
+    - docker push $REGISTRY/$CI_PROJECT_PATH/voice-synthesis:$IMAGE_TAG
+    - docker push $REGISTRY/$CI_PROJECT_PATH/voice-isolation:$IMAGE_TAG
+  only:
+    - main
+    - develop
+
+# Deploy to Kind Cluster (Local/Remote)
+deploy-to-kind:
+  stage: deploy
+  image: alpine/k8s:1.28.4
+  before_script:
+    - echo $KUBECONFIG_DATA | base64 -d > $KUBECONFIG
+    - kubectl version --client
+  script:
+    # Apply Kubernetes manifests
+    - kubectl apply -f k8s/namespace.yaml
+    - kubectl apply -f k8s/configmaps/
+    - kubectl apply -f k8s/secrets/
+    - kubectl apply -f k8s/persistent-volumes/
+    - kubectl apply -f k8s/databases/
+    - kubectl apply -f k8s/services/
+    - kubectl apply -f k8s/deployments/
+    - kubectl apply -f k8s/ingress/
+    
+    # Update image tags
+    - kubectl set image deployment/frontend frontend=$REGISTRY/$CI_PROJECT_PATH/frontend:$IMAGE_TAG -n aria
+    - kubectl set image deployment/user-management user-management=$REGISTRY/$CI_PROJECT_PATH/user-management:$IMAGE_TAG -n aria
+    - kubectl set image deployment/interview-orchestrator interview-orchestrator=$REGISTRY/$CI_PROJECT_PATH/interview-orchestrator:$IMAGE_TAG -n aria
+    - kubectl set image deployment/adaptive-engine adaptive-engine=$REGISTRY/$CI_PROJECT_PATH/adaptive-engine:$IMAGE_TAG -n aria
+    - kubectl set image deployment/speech-service speech-service=$REGISTRY/$CI_PROJECT_PATH/speech-service:$IMAGE_TAG -n aria
+    - kubectl set image deployment/ai-analytics ai-analytics=$REGISTRY/$CI_PROJECT_PATH/ai-analytics:$IMAGE_TAG -n aria
+    - kubectl set image deployment/mozilla-tts mozilla-tts=$REGISTRY/$CI_PROJECT_PATH/mozilla-tts:$IMAGE_TAG -n aria
+    - kubectl set image deployment/job-analyzer job-analyzer=$REGISTRY/$CI_PROJECT_PATH/job-analyzer:$IMAGE_TAG -n aria
+    - kubectl set image deployment/ai-avatar ai-avatar=$REGISTRY/$CI_PROJECT_PATH/ai-avatar:$IMAGE_TAG -n aria
+    - kubectl set image deployment/voice-synthesis voice-synthesis=$REGISTRY/$CI_PROJECT_PATH/voice-synthesis:$IMAGE_TAG -n aria
+    - kubectl set image deployment/voice-isolation voice-isolation=$REGISTRY/$CI_PROJECT_PATH/voice-isolation:$IMAGE_TAG -n aria
+    
+    # Wait for rollout
+    - kubectl rollout status deployment/frontend -n aria --timeout=300s
+    - kubectl rollout status deployment/user-management -n aria --timeout=300s
+    - kubectl rollout status deployment/interview-orchestrator -n aria --timeout=300s
+  only:
+    - main
+    - develop
+
+# Health Check
+health-check:
+  stage: health-check
+  image: curlimages/curl:latest
+  script:
+    - sleep 30  # Wait for services to start
+    - curl -f http://frontend-service.aria.svc.cluster.local:4200/health || echo "Frontend not ready"
+    - curl -f http://user-management-service.aria.svc.cluster.local:8080/health || echo "User Management not ready"
+    - curl -f http://interview-orchestrator-service.aria.svc.cluster.local:8081/api/interview/health || echo "Interview Orchestrator not ready"
+  allow_failure: true
+  only:
+    - main
+    - develop

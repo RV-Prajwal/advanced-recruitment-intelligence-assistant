@@ -1,0 +1,507 @@
+@use 'sass:color';
+
+$primary-color: #667eea;
+$secondary-color: #764ba2;
+$accent-color: #4facfe;
+$success-color: #4CAF50;
+$warning-color: #FF9800;
+$danger-color: #F44336;
+$info-color: #2196F3;
+
+$text-primary: #2c3e50;
+$text-secondary: #7f8c8d;
+$text-muted: #95a5a6;
+
+$background-light: #f8f9fa;
+$background-white: #ffffff;
+$border-light: rgba(0, 0, 0, 0.08);
+
+$card-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+
+// Example mixins
+@mixin gradient-bg($from, $to) {
+  background: linear-gradient(135deg, $from, $to);
+}
+
+@mixin hover-shimmer {
+  background-size: 200% auto;
+  transition: background-position 0.3s ease;
+  &:hover {
+    background-position: right center;
+  }
+}
+
+
+/* Overlay */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(25, 40, 50, 0.45);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1200;
+  padding: 20px;
+  animation: fadeIn 0.3s ease;
+}
+
+/* Modal Card */
+.popup-card {
+  width: 100%;
+  max-width: 1100px;
+  background: $background-white;
+  border-radius: 1rem;
+  box-shadow: 0 18px 50px rgba(14, 55, 75, 0.28);
+  border: 1px solid $border-light;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  animation: slideUp 0.4s ease;
+  font-family: 'Inter', sans-serif;
+}
+
+/* Header */
+.popup-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  background: linear-gradient(135deg, $primary-color, $secondary-color);
+  color: #fff;
+
+  h2 {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+
+  .close-btn {
+    background: transparent;
+    border: none;
+    font-size: 1.25rem;
+    cursor: pointer;
+    color: #fff;
+    transition: transform 0.2s ease;
+
+    &:hover {
+      transform: scale(1.1);
+    }
+  }
+}
+
+/* Body layout */
+.popup-body {
+  display: flex;
+  gap: 1.25rem;
+  padding: 1.25rem;
+  background-color: $background-light;
+  flex-wrap: wrap;
+
+  .left-col {
+    width: 240px;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  .right-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+}
+
+/* Upload Cards */
+.upload-card {
+  width: 100%;
+  border-radius: 0.75rem;
+  border: 1px solid $border-light;
+  padding: 1rem;
+  background: linear-gradient(#fff, color.adjust($background-light, $lightness: 2%));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: center;
+  box-shadow: $card-shadow;
+
+  .upload-illustration {
+    width: 80px;
+    height: auto;
+  }
+
+  .upload-label {
+    font-weight: 600;
+    color: $text-primary;
+
+    &.required {
+      color: $primary-color;
+    }
+  }
+
+  input[type="file"] {
+    width: 100%;
+    opacity: 0;
+    height: 38px;
+    cursor: pointer;
+  }
+
+  .filename {
+    font-size: 0.85rem;
+    color: $text-muted;
+    width: 100%;
+    word-break: break-all;
+
+    &.required {
+      color: $danger-color;
+    }
+  }
+}
+
+/* Field Grid */
+.fields-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1rem;
+
+  .field {
+    display: flex;
+    flex-direction: column;
+
+    label {
+      font-weight: 500;
+      color: $text-secondary;
+      font-size: 0.85rem;
+      margin-bottom: 0.25rem;
+
+      .req {
+        color: $danger-color;
+        margin-left: 0.25rem;
+      }
+    }
+
+    input,
+    select,
+    textarea {
+      border: 1px solid $border-light;
+      padding: 0.5rem 0.75rem;
+      border-radius: 0.5rem;
+      background: linear-gradient(color.adjust($background-light, $lightness: 4%), #fff);
+      font-size: 0.9rem;
+      color: $text-primary;
+      transition: all 0.2s ease;
+
+      &:focus {
+        outline: none;
+        border-color: $primary-color;
+        box-shadow: 0 0 0 3px rgba($primary-color, 0.15);
+      }
+    }
+
+    // Enhanced Select Dropdown Styling
+    select {
+      appearance: none;
+      background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="%232c3e50"><path d="M7 10l5 5 5-5z"/></svg>');
+      background-repeat: no-repeat;
+      background-position: right 0.75rem center;
+      background-size: 16px;
+      padding-right: 2.5rem;
+      cursor: pointer;
+      
+      &:hover {
+        border-color: rgba($primary-color, 0.4);
+      }
+      
+      // Interview Round specific styling
+      &.interview-round-select {
+        border-color: rgba($info-color, 0.3);
+        
+        &:focus {
+          border-color: $info-color;
+          box-shadow: 0 0 0 3px rgba($info-color, 0.15);
+        }
+        
+        &:hover {
+          border-color: rgba($info-color, 0.5);
+        }
+        
+        // Round-specific coloring based on selected value
+        &.screening-round {
+          color: $warning-color;
+          border-color: rgba($warning-color, 0.3);
+          background: linear-gradient(135deg, rgba($warning-color, 0.02) 0%, rgba($warning-color, 0.05) 100%);
+        }
+        
+        &.technical-t1-round {
+          color: $accent-color;
+          border-color: rgba($accent-color, 0.3);
+          background: linear-gradient(135deg, rgba($accent-color, 0.02) 0%, rgba($accent-color, 0.05) 100%);
+        }
+        
+        &.technical-t2-round {
+          color: $info-color;
+          border-color: rgba($info-color, 0.3);
+          background: linear-gradient(135deg, rgba($info-color, 0.02) 0%, rgba($info-color, 0.05) 100%);
+        }
+        
+        &.hr-round {
+          color: $success-color;
+          border-color: rgba($success-color, 0.3);
+          background: linear-gradient(135deg, rgba($success-color, 0.02) 0%, rgba($success-color, 0.05) 100%);
+        }
+        
+        &.managerial-round {
+          color: #764ba2;
+          border-color: rgba(#764ba2, 0.3);
+          background: linear-gradient(135deg, rgba(#764ba2, 0.02) 0%, rgba(#764ba2, 0.05) 100%);
+        }
+      }
+      
+      // Status-specific styling for status dropdown (when applicable)
+      &.status-dropdown-select {
+        border-color: rgba($primary-color, 0.3);
+        
+        &:focus {
+          border-color: $primary-color;
+          box-shadow: 0 0 0 3px rgba($primary-color, 0.15);
+        }
+        
+        &:hover {
+          border-color: rgba($primary-color, 0.5);
+        }
+        
+        // Status-specific coloring based on selected value
+        &.status-pending {
+          color: $text-muted;
+          border-color: rgba($text-muted, 0.3);
+          background: linear-gradient(135deg, rgba($text-muted, 0.02) 0%, rgba($text-muted, 0.05) 100%);
+        }
+        
+        &.status-scheduled {
+          color: $info-color;
+          border-color: rgba($info-color, 0.3);
+          background: linear-gradient(135deg, rgba($info-color, 0.02) 0%, rgba($info-color, 0.05) 100%);
+        }
+        
+        &.status-completed {
+          color: $accent-color;
+          border-color: rgba($accent-color, 0.3);
+          background: linear-gradient(135deg, rgba($accent-color, 0.02) 0%, rgba($accent-color, 0.05) 100%);
+        }
+        
+        &.status-selected {
+          color: $success-color;
+          border-color: rgba($success-color, 0.3);
+          background: linear-gradient(135deg, rgba($success-color, 0.02) 0%, rgba($success-color, 0.05) 100%);
+        }
+        
+        &.status-rejected {
+          color: $danger-color;
+          border-color: rgba($danger-color, 0.3);
+          background: linear-gradient(135deg, rgba($danger-color, 0.02) 0%, rgba($danger-color, 0.05) 100%);
+        }
+        
+        &.status-on-hold {
+          color: $warning-color;
+          border-color: rgba($warning-color, 0.3);
+          background: linear-gradient(135deg, rgba($warning-color, 0.02) 0%, rgba($warning-color, 0.05) 100%);
+        }
+      }
+      
+      // Options styling
+      option {
+        padding: 0.5rem 0.75rem;
+        background: white;
+        color: $text-primary;
+        
+        &:first-child {
+          color: $text-muted;
+          font-style: italic;
+        }
+        
+        &:hover {
+          background: rgba($primary-color, 0.1);
+        }
+      }
+    }
+
+    .error {
+      color: $danger-color;
+      font-size: 0.8rem;
+      margin-top: 0.25rem;
+    }
+  }
+}
+
+/* Large Textareas */
+.big-field {
+  display: flex;
+  flex-direction: column;
+
+  label {
+    font-weight: 500;
+    color: $text-secondary;
+    font-size: 0.85rem;
+    margin-bottom: 0.25rem;
+  }
+
+  textarea {
+    min-height: 120px;
+    resize: vertical;
+  }
+
+  .error {
+    color: $danger-color;
+    font-size: 0.8rem;
+    margin-top: 0.25rem;
+  }
+}
+
+/* Buttons */
+.actions {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 0.5rem;
+
+  .btn {
+    border-radius: 0.5rem;
+    padding: 0.6rem 1.25rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    font-size: 0.9rem;
+    transition: all 0.2s ease;
+  }
+
+  .cancel {
+    background: #fff;
+    border: 1px solid $border-light;
+    color: $text-secondary;
+
+    &:hover {
+      background: $background-light;
+    }
+  }
+
+  .save {
+    @include gradient-bg($primary-color, $accent-color);
+    color: #fff;
+    box-shadow: 0 4px 12px rgba($primary-color, 0.2);
+    position: relative;
+    overflow: hidden;
+
+    &:hover {
+      @include hover-shimmer;
+    }
+  }
+}
+
+/* Responsive */
+@media (max-width: 1000px) {
+  .popup-body {
+    flex-direction: column;
+  }
+
+  .left-col {
+    width: 100%;
+    flex-direction: row;
+    justify-content: space-around;
+  }
+
+  .fields-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .actions {
+    justify-content: space-between;
+    padding: 0 1rem 0.75rem;
+  }
+}
+
+/* Enhanced Mobile Responsiveness for Dropdowns */
+@media (max-width: 768px) {
+  .fields-grid {
+    .field {
+      select {
+        min-height: 44px; // Better touch targets for mobile
+        font-size: 1rem; // Prevent zoom on iOS
+        padding: 0.75rem 1rem;
+        
+        &.interview-round-select {
+          // Larger touch targets for mobile
+          min-height: 48px;
+          font-size: 1rem;
+          
+          // Enhanced visual feedback on mobile
+          &:focus {
+            box-shadow: 0 0 0 4px rgba($info-color, 0.2);
+            transform: scale(1.02);
+          }
+          
+          &:active {
+            transform: scale(0.98);
+          }
+        }
+      }
+      
+      // Better spacing for mobile
+      label {
+        font-size: 0.9rem;
+        margin-bottom: 0.5rem;
+      }
+    }
+  }
+  
+  // Improve button accessibility on mobile
+  .actions {
+    .btn {
+      min-height: 44px;
+      font-size: 1rem;
+      padding: 0.75rem 1.5rem;
+    }
+  }
+}
+
+@media (max-width: 480px) {
+  .popup-card {
+    margin: 0.5rem;
+    max-width: calc(100vw - 1rem);
+  }
+  
+  .fields-grid {
+    gap: 0.75rem;
+    
+    .field {
+      select {
+        &.interview-round-select {
+          // Maximum accessibility for small screens
+          min-height: 52px;
+          font-size: 1.1rem;
+          padding: 1rem 1.25rem;
+          
+          // Stronger visual feedback
+          &:focus {
+            box-shadow: 0 0 0 5px rgba($info-color, 0.25);
+            border-width: 2px;
+          }
+        }
+      }
+    }
+  }
+}
+
+/* Animations */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { transform: translateY(20px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}

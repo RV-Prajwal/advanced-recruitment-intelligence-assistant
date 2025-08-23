@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Authentication Debug</title>
+    <style>
+        body { font-family: monospace; padding: 20px; background: #f5f5f5; }
+        .status { padding: 10px; margin: 10px 0; border-radius: 4px; }
+        .success { background: #d4edda; border: 1px solid #c3e6cb; }
+        .error { background: #f8d7da; border: 1px solid #f5c6cb; }
+        .warning { background: #fff3cd; border: 1px solid #ffeaa7; }
+        pre { background: #f8f9fa; padding: 10px; border-radius: 4px; overflow: auto; }
+    </style>
+</head>
+<body>
+    <h1>🔍 Authentication Debug Tool</h1>
+    
+    <div id="authStatus" class="status">Checking authentication...</div>
+    
+    <h3>📋 Local Storage Contents:</h3>
+    <pre id="localStorage"></pre>
+    
+    <h3>🍪 Session Storage Contents:</h3>
+    <pre id="sessionStorage"></pre>
+    
+    <h3>🔗 Current URL Info:</h3>
+    <pre id="urlInfo"></pre>
+    
+    <button onclick="testNavigateToInterview()">🧪 Test Navigate to Interview Room</button>
+    <button onclick="clearAllAuth()">🗑️ Clear All Auth Data</button>
+    
+    <div id="testResult" class="status" style="display: none;"></div>
+
+    <script>
+        function checkAuth() {
+            // Check localStorage
+            const localStorageData = {};
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                localStorageData[key] = localStorage.getItem(key);
+            }
+            
+            // Check sessionStorage
+            const sessionStorageData = {};
+            for (let i = 0; i < sessionStorage.length; i++) {
+                const key = sessionStorage.key(i);
+                sessionStorageData[key] = sessionStorage.getItem(key);
+            }
+            
+            // Display results
+            document.getElementById('localStorage').textContent = JSON.stringify(localStorageData, null, 2);
+            document.getElementById('sessionStorage').textContent = JSON.stringify(sessionStorageData, null, 2);
+            
+            // URL info
+            document.getElementById('urlInfo').textContent = JSON.stringify({
+                origin: window.location.origin,
+                pathname: window.location.pathname,
+                search: window.location.search,
+                hash: window.location.hash
+            }, null, 2);
+            
+            // Check authentication status
+            const authDiv = document.getElementById('authStatus');
+            const ariaSession = localStorage.getItem('aria_session');
+            
+            if (ariaSession) {
+                try {
+                    const session = JSON.parse(ariaSession);
+                    const isExpired = session.expiresAt && new Date(session.expiresAt) < new Date();
+                    
+                    if (isExpired) {
+                        authDiv.className = 'status warning';
+                        authDiv.innerHTML = '⚠️ Session exists but appears to be expired<br>Expires: ' + session.expiresAt;
+                    } else {
+                        authDiv.className = 'status success';
+                        authDiv.innerHTML = '✅ Valid session found<br>User: ' + session.userId + ' (' + session.userType + ')';
+                    }
+                } catch (e) {
+                    authDiv.className = 'status error';
+                    authDiv.innerHTML = '❌ Invalid session data: ' + e.message;
+                }
+            } else {
+                authDiv.className = 'status error';
+                authDiv.innerHTML = '❌ No authentication session found';
+            }
+        }
+        
+        function testNavigateToInterview() {
+            const resultDiv = document.getElementById('testResult');
+            resultDiv.style.display = 'block';
+            resultDiv.className = 'status warning';
+            resultDiv.innerHTML = '🧪 Testing navigation to interview room...';
+            
+            // Test the global function
+            if (typeof window.joinInterviewFromNotification === 'function') {
+                try {
+                    window.joinInterviewFromNotification('test-session-12345');
+                    resultDiv.className = 'status success';
+                    resultDiv.innerHTML = '✅ Global function called successfully';
+                } catch (error) {
+                    resultDiv.className = 'status error';
+                    resultDiv.innerHTML = '❌ Error calling global function: ' + error.message;
+                }
+            } else {
+                resultDiv.className = 'status error';
+                resultDiv.innerHTML = '❌ Global joinInterviewFromNotification function not found';
+            }
+        }
+        
+        function clearAllAuth() {
+            localStorage.removeItem('aria_session');
+            localStorage.removeItem('aria_interview_token');
+            sessionStorage.clear();
+            alert('All authentication data cleared');
+            checkAuth();
+        }
+        
+        // Run check on page load
+        checkAuth();
+    </script>
+</body>
+</html>

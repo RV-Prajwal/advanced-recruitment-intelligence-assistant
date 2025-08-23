@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: aria
+  labels:
+    name: aria
+    app: aria-platform
+    environment: production

@@ -1,0 +1,101 @@
+groups:
+  - name: aria.rules
+    rules:
+      # Service Health Alerts
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Service {{ $labels.instance }} is down"
+          description: "Service {{ $labels.instance }} has been down for more than 1 minute"
+
+      # High Response Time Alert
+      - alert: HighAPIResponseTime
+        expr: rate(aria_api_response_time_sum[5m]) / rate(aria_api_response_time_count[5m]) > 1000
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High API response time on {{ $labels.instance }}"
+          description: "API response time is {{ $value }}ms, which is above the 1000ms threshold"
+
+      # High Error Rate Alert
+      - alert: HighErrorRate
+        expr: rate(aria_api_errors_total[5m]) > 0.1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High error rate on {{ $labels.instance }}"
+          description: "Error rate is {{ $value }} errors per second"
+
+      # Database Connection Alert
+      - alert: DatabaseConnectionFailure
+        expr: aria_database_health == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Database connection failure on {{ $labels.instance }}"
+          description: "Unable to connect to database"
+
+      # Redis Connection Alert
+      - alert: RedisConnectionFailure
+        expr: aria_redis_health == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Redis connection failure on {{ $labels.instance }}"
+          description: "Unable to connect to Redis"
+
+      # High Memory Usage Alert
+      - alert: HighMemoryUsage
+        expr: (jvm_memory_used_bytes / jvm_memory_max_bytes) * 100 > 85
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory usage on {{ $labels.instance }}"
+          description: "Memory usage is {{ $value }}% of available memory"
+
+      # High CPU Usage Alert
+      - alert: HighCPUUsage
+        expr: rate(process_cpu_seconds_total[5m]) * 100 > 80
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU usage on {{ $labels.instance }}"
+          description: "CPU usage is {{ $value }}%"
+
+      # Active Session Monitoring
+      - alert: UnusualSessionActivity
+        expr: aria_sessions_active > 1000
+        for: 5m
+        labels:
+          severity: info
+        annotations:
+          summary: "Unusual session activity detected"
+          description: "Number of active sessions is {{ $value }}, which is unusually high"
+
+      # Business Metrics Alerts
+      - alert: LowRegistrationRate
+        expr: rate(aria_users_registrations_total[1h]) < 0.001
+        for: 30m
+        labels:
+          severity: info
+        annotations:
+          summary: "Low user registration rate"
+          description: "User registration rate has been low for the past 30 minutes"
+
+      - alert: HighInterviewFailureRate
+        expr: rate(aria_interviews_failed_total[5m]) / rate(aria_interviews_total[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High interview failure rate"
+          description: "Interview failure rate is {{ $value * 100 }}%"
