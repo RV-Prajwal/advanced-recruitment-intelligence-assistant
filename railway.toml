@@ -1,0 +1,12 @@
+[build]
+builder = "dockerfile"
+buildCommand = "echo 'Building ARIA services...'"
+
+[deploy]
+healthcheckPath = "/health"
+healthcheckTimeout = 300
+restartPolicyType = "on_failure"
+restartPolicyMaxRetries = 3
+
+# Railway will auto-detect services from docker-compose.yml
+# This file provides additional configuration overrides
